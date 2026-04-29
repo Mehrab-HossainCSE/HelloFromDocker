@@ -82,7 +82,7 @@ jobs:
             sudo docker run -d \
               --name dotnet-app \
               --restart unless-stopped \
-              -p 8080:8080 \
+              -p 80:80 \
               ${{ secrets.DOCKER_USERNAME }}/dotnet-app:latest
 
           EOF

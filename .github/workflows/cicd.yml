@@ -39,16 +39,47 @@ jobs:
 
           ssh -o StrictHostKeyChecking=no -i private_key.pem ${{ secrets.AWS_USER }}@${{ secrets.AWS_HOST }} << 'EOF'
 
-            # Stop and remove existing container if running
-            docker stop dotnet-app || true
-            docker rm dotnet-app || true
+            # ── Install Docker if not present ──────────────────────────
+            if ! command -v docker &> /dev/null; then
+              echo "Docker not found. Installing..."
+              sudo apt-get update -y
+              sudo apt-get install -y ca-certificates curl gnupg lsb-release
 
-            # Login to Docker Hub and pull latest image
-            echo "${{ secrets.DOCKER_PASSWORD }}" | docker login -u "${{ secrets.DOCKER_USERNAME }}" --password-stdin
-            docker pull ${{ secrets.DOCKER_USERNAME }}/dotnet-app:latest
+              sudo mkdir -p /etc/apt/keyrings
+              curl -fsSL https://download.docker.com/linux/ubuntu/gpg | \
+                sudo gpg --dearmor -o /etc/apt/keyrings/docker.gpg
 
-            # Run the .NET app container
-            docker run -d \
+              echo \
+                "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] \
+                https://download.docker.com/linux/ubuntu \
+                $(lsb_release -cs) stable" | \
+                sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+
+              sudo apt-get update -y
+              sudo apt-get install -y docker-ce docker-ce-cli containerd.io
+
+              sudo systemctl start docker
+              sudo systemctl enable docker
+
+              # Allow current user to run docker without sudo
+              sudo usermod -aG docker $USER
+              echo "Docker installed successfully."
+            else
+              echo "Docker already installed. Skipping."
+            fi
+
+            # ── Stop & remove old container ────────────────────────────
+            sudo docker stop dotnet-app || true
+            sudo docker rm dotnet-app   || true
+
+            # ── Pull latest image ──────────────────────────────────────
+            echo "${{ secrets.DOCKER_PASSWORD }}" | \
+              sudo docker login -u "${{ secrets.DOCKER_USERNAME }}" --password-stdin
+
+            sudo docker pull ${{ secrets.DOCKER_USERNAME }}/dotnet-app:latest
+
+            # ── Run new container ──────────────────────────────────────
+            sudo docker run -d \
               --name dotnet-app \
               --restart unless-stopped \
               -p 8080:8080 \

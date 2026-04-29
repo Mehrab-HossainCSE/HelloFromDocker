@@ -86,3 +86,4 @@ jobs:
               ${{ secrets.DOCKER_USERNAME }}/dotnet-app:latest
 
           EOF
+          
